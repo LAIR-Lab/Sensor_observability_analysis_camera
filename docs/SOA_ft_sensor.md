@@ -2,7 +2,7 @@
 
 > **Status: stable**
 >
-> The code for this page is on the `old-version` branch: `git checkout old-version`
+> The code is on the `old-version` branch
 
 An open-source ROS 2 implementation of **Sensor Observability Analysis (SOA)** for
 **bi-directional sensors**. The framework computes an observability score from the

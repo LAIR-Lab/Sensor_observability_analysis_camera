@@ -3,7 +3,7 @@
 <package format="3">
   <name>digital_twin</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>SO-101 digital twin with three cameras, for Gazebo and RViz</description>
   <maintainer email="panggingarya@gmail.com">arya-pangging</maintainer>
   <license>TODO: License declaration</license>
   

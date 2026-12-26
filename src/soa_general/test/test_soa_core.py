@@ -109,7 +109,7 @@ def hash_seed(*words):
     return sum(ord(c) * (i + 1) for i, c in enumerate("".join(words)))
 
 
-def test_matches_the_whiteboard_picture():
+def test_two_spheres_two_cameras():
     """S[p, c], S_p = cam1->p + cam2->p, and J_S rows = sum of the pair rows."""
 
     model, cams, pois = so101(("camera_2", "camera_3"))
@@ -125,7 +125,7 @@ def test_matches_the_whiteboard_picture():
     assert np.allclose(r.J_S[:, 5], 0)                  # the gripper moves no camera
 
 
-# /soa/value logged from Gazebo on 25-26 Dec 2026 with soa_jacobian_cam_general.py:
+# /soa/value logged from Gazebo with the older soa_jacobian_cam_general.py:
 # camera_3 on red_sphere, camera_2 on red_sphere_2, soft minimum with k = 20.
 GAZEBO_LOG = [
     ((0, 0, 0, 0, 0), -0.1701535805), ((.2, 0, 0, 0, 0), -0.0267943301),

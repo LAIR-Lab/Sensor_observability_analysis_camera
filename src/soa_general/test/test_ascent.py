@@ -59,7 +59,7 @@ def starts(count, seed=4):
     return found
 
 
-def test_picture_2x2_reaches_the_known_best_from_home():
+def test_2x2_reaches_the_known_best_from_home():
     a, action, _ = climb(np.zeros(6), cameras("camera_2", "camera_3"))
     assert action.kind == "done" and a.moves <= 30
     assert a.best.value > 1.78                      # best found by a global search: 1.782
@@ -84,7 +84,7 @@ def test_never_ends_lower_and_respects_every_limit(strategy):
 
 
 def test_wrong_jacobian_is_reported_from_home():
-    """The Robotics Toolbox axis fault of December 2026: 1 rad about the axis itself."""
+    """Same mistake as jacob0() in Robotics Toolbox: joint frame turned 1 rad about its axis."""
 
     wrong = RobotModel(URDF)
     for j in wrong.joints.values():

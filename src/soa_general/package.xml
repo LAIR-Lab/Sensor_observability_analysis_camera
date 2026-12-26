@@ -2,7 +2,7 @@
 <package format="3">
   <name>soa_general</name>
   <version>1.0.0</version>
-  <description>Sensor observability (SOA) for any number of cameras and points of interest: a general Jacobian node and a general controller node.</description>
+  <description>SOA Jacobian and controller nodes for any number of cameras and points of interest</description>
   <maintainer email="panggingarya@gmail.com">Arya Pangging</maintainer>
   <license>MIT</license>
 

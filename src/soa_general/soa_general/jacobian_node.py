@@ -1,13 +1,7 @@
-"""General SOA Jacobian node.
+"""Jacobian node: publishes the S matrix (spheres x cameras), S_vec and J_S.
 
-Reads the robot from /robot_description, finds the cameras (columns) and the
-red spheres (rows) by itself, and publishes the S matrix, S_vec and J_S of the
-whiteboard picture. Spheres that appear or disappear change the matrix while the
-node runs.
-
-It checks itself: the camera poses of its robot model must agree with TF, and
-its gradient must agree with a numerical one. If not, it says so in /soa/state
-and the controller does not move.
+Compares its camera poses with TF and its gradient with a numerical one. If they
+don't match, /soa/state says so and the controller doesn't move.
 """
 
 import json
@@ -28,7 +22,7 @@ from soa_general import soa_core as core
 from soa_general.robot_model import RobotModel, is_black, is_red, quat_to_matrix
 from soa_general.run import run
 
-# [''] means "find them automatically" (ROS cannot store an empty list).
+# [''] = find automatically (ROS can't store an empty list)
 PARAMETERS = {
     "cameras": [""],                    # camera links; '' = every camera in the URDF
     "pois": [""],                       # links or TF frames; '' = red spheres
@@ -39,9 +33,9 @@ PARAMETERS = {
     "obstacle_pattern": "black_sphere.*",
     "find_by_colour": True,             # also take red / black spheres in the URDF
     "score": "linear",                  # linear, cosine, gaussian
-    "camera_reduce": "sum",             # sum (the picture), mean, min, max
+    "camera_reduce": "sum",             # sum, mean, min, max
     "poi_reduce": "min",
-    "group_by": "poi",                  # poi (the picture) or camera
+    "group_by": "poi",                  # poi or camera
     "sharpness": 20.0,
     "occlusion_weight": 1.0,
     "poi_radius": 0.02,                 # for POIs known only from TF
@@ -97,10 +91,10 @@ class SoaJacobianNode(Node):
         self.create_subscription(JointState, "/joint_states", self.on_joints,
                                  qos_profile_sensor_data)
 
-        # Everything the controller needs, in one message, so it always fits together.
+        # all the controller needs in one message, so the parts always match
         self.state_pub = self.create_publisher(String, "/soa/state", 10)
 
-        # The matrices of the picture, for plots and for the older controllers.
+        # the matrices, for plots and the older controllers
         self.pubs = {name: self.create_publisher(kind, f"/soa/{name}", 10) for name, kind in {
             "S_matrix": Float64MultiArray, "theta_matrix": Float64MultiArray,
             "S_vec": Float64MultiArray, "J_S": Float64MultiArray,
@@ -189,8 +183,8 @@ class SoaJacobianNode(Node):
         except TransformException:
             return None
 
-        # Judge silence by whether the stamp still changes: that works with
-        # wall time and simulation time alike. Static frames have stamp 0.
+        # frame is gone if its stamp stops changing (works for wall and sim time)
+        # static frames have stamp 0
         stamp = (tf.header.stamp.sec, tf.header.stamp.nanosec)
         now = time.monotonic()
         seen = self.tf_points.setdefault(frame, [stamp, now])
@@ -357,7 +351,7 @@ class SoaJacobianNode(Node):
             return
         self.last_wait = (None, 0.0)
 
-        # Moving spheres: refresh their positions every tick.
+        # update moving spheres
         for p in self.pois + self.obstacles:
             if p.link is None:
                 position = self.tf_position(p.name)
@@ -386,7 +380,7 @@ class SoaJacobianNode(Node):
         self.seq += 1
         cfg = self.config
 
-        # Where the spheres are, so that the controller can keep the arm off them.
+        # for the clearance check in the controller
         spheres = [{"name": p.name, "radius": p.radius,
                     "at": p.locate(self.model, q, self.joints)[0].tolist(),
                     "moved_by": self.model.moving_joints(p.link) if p.link else []}
@@ -433,7 +427,7 @@ class SoaJacobianNode(Node):
         if now - self.last_log < self.param("log_period"):
             return
 
-        # Nothing new to see: do not fill the terminal with the same table.
+        # don't print the same table again
         new = (np.round(r.S, 3).tolist(), self.problem)
         if new == self.printed:
             return

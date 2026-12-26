@@ -1,11 +1,7 @@
 """Keeps the arm above the floor and away from the spheres. No ROS.
 
-The SOA score only rewards aim, so nothing in it stops the arm from driving into
-the sphere it is looking at. This guard does.
-
-It checks the frame of every link the joints can move (cameras included) and a
-rough far end of each link (twice its centre of mass), not the exact meshes:
-leave some margin.
+Uses the link frames and a rough far end of each link (2x centre of mass), NOT the
+meshes, so leave some margin.
 """
 
 import numpy as np
@@ -29,7 +25,7 @@ class ArmGuard:
             if not set(model.moving_joints(link)) & set(joints):
                 continue
 
-            # A frame at the same place as its parent adds nothing.
+            # same place as its parent, skip
             j = model.parent_joint[link]
             if not (j.type == "fixed" and np.allclose(j.origin[:3, 3], 0)):
                 self.points.append((link, None))

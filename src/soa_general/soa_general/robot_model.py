@@ -1,9 +1,7 @@
-"""Robot model read straight from the URDF text (no ROS, no Robotics Toolbox).
+"""Reads the URDF: link poses, Jacobians, cameras and coloured spheres. No ROS.
 
-Gives link poses and geometric Jacobians for any joint axis, tilted or not,
-and finds the cameras and coloured spheres described in the URDF.
-
-Everything is expressed in the URDF's root link frame.
+Everything is in the root link frame. Not using jacob0() from Robotics Toolbox
+because it is wrong for the tilted joint axes of this arm.
 """
 
 from dataclasses import dataclass, field
@@ -118,7 +116,7 @@ class RobotModel:
             raise ValueError(f"URDF must have exactly one root link, found {roots}")
         self.root = roots[0]
 
-        # Joints that can be commanded, in URDF order.
+        # movable joints, in URDF order
         self.movable = [j.name for j in self.joints.values()
                         if j.type in MOVABLE and j.mimic is None]
 

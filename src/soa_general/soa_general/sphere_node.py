@@ -1,15 +1,11 @@
-"""Spheres that you place and move with ROS parameters.
+"""Spheres that can be moved with ROS parameters (TF, Gazebo and RViz markers).
 
-    ros2 param set /soa_spheres red_sphere   "[0.2, -0.4, 0.1]"    move it: x, y, z in m
-    ros2 param set /soa_spheres red_sphere_3 "[0.0, -0.3, 0.2]"    add one more
-    ros2 param set /soa_spheres red_sphere_3 "[]"                  take it away
+    ros2 param set /soa_spheres red_sphere   "[0.2, -0.4, 0.1]"    move: x, y, z in m
+    ros2 param set /soa_spheres red_sphere_3 "[0.0, -0.3, 0.2]"    add
+    ros2 param set /soa_spheres red_sphere_3 "[]"                  remove
 
-Every sphere is a TF frame (that is where the Jacobian node finds it), a model in
-Gazebo and a marker on /soa/spheres for RViz. red_sphere... is a point of interest,
-black_sphere... an obstacle.
-
-Start the robot without the spheres of its URDF, because those are fixed to it:
-    ros2 launch digital_twin gazebo.launch.py spheres:=false
+red_sphere... = POI, black_sphere... = obstacle. Needs the robot without its own
+spheres: ros2 launch digital_twin gazebo.launch.py spheres:=false
 """
 
 import re

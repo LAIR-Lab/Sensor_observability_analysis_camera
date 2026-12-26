@@ -1,6 +1,4 @@
-"""SOA maths for any number of points of interest (POIs) and cameras. No ROS.
-
-With M POIs and N cameras (the whiteboard picture):
+"""SOA maths for M points of interest (POIs) and N cameras. No ROS.
 
              cam1      cam2                       S_p1 = cam1->P1 + cam2->P1
     S = P1 [ cam1->P1  cam2->P1 ]        S_vec =  S_p2 = cam1->P2 + cam2->P2
@@ -8,14 +6,8 @@ With M POIs and N cameras (the whiteboard picture):
                                          dS_vec/dt = J_S * dtheta/dt
     J_S[p, j] = dS_p / dtheta_j          (one row per POI, one column per joint)
 
-Two steps then give the single number the controller climbs:
-    1. combine the cameras of each POI   (camera_reduce, default "sum" = the picture)
-    2. combine the POIs                  (poi_reduce, default "min" = worst POI first)
-Both have exact gradients.
-
-LocalModel predicts the score a little way from the current pose. It follows the
-aim error of every camera/POI pair instead of only the slope of the score, so it
-knows that a camera already on target should stay on target.
+Final score: combine the cameras of each POI (camera_reduce, default sum), then
+the POIs (poi_reduce, default soft-min).
 """
 
 from dataclasses import dataclass, field
@@ -24,17 +16,14 @@ import numpy as np
 
 from soa_general.robot_model import skew
 
-# The linear score has a sharp peak at perfect aim, where its gradient has no
-# direction. Within this angle the published gradient is faded out smoothly.
+# the linear score has no gradient direction at theta = 0, so fade it out below this
 AIM_GUARD = np.deg2rad(2.0)
 
 
 # ------------------------------------------------------------ score functions
 #
-# Each takes the angle theta between the optical axis and the POI [rad] and the
-# camera's field of view, and returns the score and its derivative d/dtheta.
-# To add one, write the function and put it in SCORES (and in PEAKED if its
-# derivative is not zero at theta = 0).
+# theta = angle between optical axis and POI [rad]. Return score, d(score)/dtheta
+# new ones go in SCORES (and PEAKED if the derivative is not 0 at theta = 0)
 
 def _linear(theta, fov):
     """1 at perfect aim, 0.5 at the edge of the view, below 0 beyond one fov."""
@@ -289,7 +278,7 @@ def evaluate(model, q, joints, cameras, pois, obstacles=(), config=None):
                 raise ValueError(f"{cam.name} is exactly at {pois[i].name}")
             rhat = r / d
 
-            # theta from atan2: accurate near 0 and pi, where arccos is not.
+            # atan2 because arccos is bad near 0 and pi
             cross = np.cross(a, rhat)
             cos, sin = a @ rhat, np.linalg.norm(cross)
             theta[i, c] = np.arctan2(sin, cos)
@@ -303,7 +292,7 @@ def evaluate(model, q, joints, cameras, pois, obstacles=(), config=None):
             S[i, c] = value
             J[i, c] = (k * (a - cos * rhat) / d) @ (jp - jv) + (k * cross) @ jw
 
-            # The same direction seen from the camera, and how it moves.
+            # same direction in the camera frame, and its derivative
             du = rot.T @ ((np.eye(3) - np.outer(rhat, rhat)) / d @ (jp - jv)
                           + skew(rhat) @ jw)
             aim[i, c], de_du = _aim_error(cam.axis, rot.T @ rhat, theta[i, c])
@@ -370,10 +359,10 @@ def combine(S, J, mask, cfg, poi_names, cam_names):
 
 
 class LocalModel:
-    """Predicts the combined score after a small joint step dq.
+    """Predicts the score after a small joint step dq.
 
-    Each pair's aim error is taken as linear in dq, e + E dq; the score function
-    and the reductions are then applied exactly as in evaluate().
+    The aim error of each camera/POI pair is linear in dq (e + E dq), so a camera
+    already on target is kept on target.
     """
 
     SOFT = np.deg2rad(0.05)             # rounds the very tip of the linear score
@@ -412,8 +401,7 @@ def finite_difference_error(model, q, joints, cameras, pois, obstacles=(),
                             config=None, h=1e-5):
     """Largest difference between the analytic gradient and a numerical one.
 
-    This is the check that finds a wrong Jacobian. Returns None where it does
-    not apply: a camera within the aim guard, where the gradient is faded.
+    None if a camera is so close to the target that the gradient is faded.
     """
 
     here = evaluate(model, q, joints, cameras, pois, obstacles, config)

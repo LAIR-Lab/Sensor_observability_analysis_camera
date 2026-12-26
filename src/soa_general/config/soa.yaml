@@ -1,4 +1,4 @@
-# Settings of both nodes. [''] means "find them automatically".
+# [''] = find automatically
 
 soa_jacobian:
   ros__parameters:
@@ -12,13 +12,13 @@ soa_jacobian:
     find_by_colour: true              # also take any red sphere in the URDF, whatever its name
     joints: ['']                      # columns of J_S. '' = every movable joint, except
                                       # joints that only move a sphere
-    pairs: ['']                       # '' = every camera looks at every sphere (the picture)
-                                      # one camera per sphere, as in soa_jacobian_cam_general.py:
+    pairs: ['']                       # '' = every camera looks at every sphere
+                                      # or one camera per sphere:
                                       # ['red_sphere:camera_3', 'red_sphere_2:camera_2']
 
     # ---- the score ----
     score: linear                     # linear (1 - theta/fov), cosine, gaussian
-    camera_reduce: sum                # cameras of one sphere: sum (the picture), mean, min, max
+    camera_reduce: sum                # cameras of one sphere: sum, mean, min, max
     poi_reduce: min                   # spheres: min = the worst one first
     group_by: poi                     # camera = one camera must cover all spheres
     sharpness: 20.0                   # k of the smooth min and max

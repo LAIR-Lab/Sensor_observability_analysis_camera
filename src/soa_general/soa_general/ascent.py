@@ -1,15 +1,8 @@
-"""The controller's decision logic: where should the joints go next? No ROS.
+"""Decides the next joint step (trust region). No ROS.
 
-A trust-region climb. From the best pose so far it takes the step that should
-raise the score most, looks at the score that was really measured, and then
-  - keeps the pose if the score rose, and allows a bigger step next time if the
-    rise was close to the prediction;
-  - otherwise returns to the best pose and takes a smaller step from there.
-It is finished when no step brings a worthwhile rise.
-
-Comparing the predicted with the measured change also exposes a wrong Jacobian:
-small steps then lower the score where they should raise it, and the climb stops
-with a clear message. (Flipping the joint's sign instead would hide the fault.)
+Score went up: keep the pose, and allow a bigger step if the prediction was good.
+Score went down: go back to the best pose and try a smaller step.
+If small steps keep lowering the score, the Jacobian is wrong and it stops.
 """
 
 from dataclasses import dataclass
@@ -96,8 +89,7 @@ class Region:
 
 # ----------------------------------------------------------------- strategies
 #
-# Each returns a joint step inside the region.
-# To add one, write the function and put it in STRATEGIES.
+# each returns a joint step; new ones go in STRATEGIES
 
 def _aim(obs, region, cfg):
     """Best step according to the predicted aim error of every camera/POI pair."""
@@ -108,9 +100,7 @@ def _aim(obs, region, cfg):
 
 
 def _pinv(obs, region, cfg):
-    """Raise every row of S_vec at the rate its weight asks for:  J_S dq = weights.
-
-    Damped pseudo-inverse of the picture's J_S:  dq = J^T (J J^T + c I)^-1 w
+    """Damped pseudo-inverse of J_S:  dq = J^T (J J^T + c I)^-1 w
     """
     jjt = obs.J_S @ obs.J_S.T
     size = np.trace(jjt) / len(jjt)
@@ -131,7 +121,7 @@ STRATEGIES = {"aim": _aim, "pinv": _pinv, "gradient": _gradient}
 
 class Ascent:
 
-    # A wrong Jacobian shows in small steps, where the prediction must hold.
+    # small steps must match the prediction, if not the Jacobian is wrong
     FAULT_STEP = np.deg2rad(1.5)
     FAULT_COUNT = 3
 
@@ -168,8 +158,7 @@ class Ascent:
 
     def _region(self, q):
 
-        # A joint that starts outside its limits is not pushed further out, but
-        # is not jumped back inside either.
+        # joint already outside its limits: don't push it further, don't jump back
         low = np.minimum(0.0, np.maximum(-self.step, self.lower - q))
         high = np.maximum(0.0, np.minimum(self.step, self.upper - q))
 
@@ -196,7 +185,7 @@ class Ascent:
         now = obs.model(np.zeros(len(obs.q)))[0]
         best, rise = None, 0.0
 
-        # Plain gradient as a second opinion if the strategy finds nothing.
+        # try the plain gradient if the strategy finds nothing
         for name in dict.fromkeys((self.cfg.strategy, "gradient")):
 
             step = STRATEGIES[name](obs, region, self.cfg)
@@ -278,7 +267,7 @@ class Ascent:
         slow = (len(self.history) > cfg.patience and
                 self.history[-1] - self.history[-1 - cfg.patience] < cfg.patience_gain)
 
-        # If the full step promises nothing, look closer before giving up.
+        # nothing with the full step: try smaller ones before giving up
         while self.step >= cfg.step_min and not slow:
             step, rise = self._propose(self.base)
             if step is not None and rise > cfg.min_gain:

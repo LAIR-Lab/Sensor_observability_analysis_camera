@@ -1,14 +1,7 @@
-"""General SOA controller node.
+"""Controller node: moves the arm in small steps to raise the score in /soa/state.
 
-Raises the score in /soa/state by moving the arm with small steps through a
-FollowJointTrajectory action. It works for any number of joints, POIs and
-cameras: all sizes and names come from the messages, joint limits and link
-heights from /robot_description. It keeps the arm above the floor and away from
-the spheres.
-
-It stops by itself when no step helps any more, and starts again if a sphere
-appears, disappears or moves. It holds still while the Jacobian node reports a
-problem, or while two copies of either node are running.
+Stops when no step helps, starts again if a sphere moves, appears or disappears.
+Holds still if the Jacobian node reports a problem or a node is running twice.
 """
 
 import json
@@ -72,7 +65,7 @@ class SoaControllerNode(Node):
         for name, default in PARAMETERS.items():
             self.declare_parameter(name, default)
 
-        # Fails here, with a clear message, if a setting makes no sense.
+        # fail here if a setting is wrong
         self.config = AscentConfig(
             strategy=self.param("strategy"), tracking=self.param("tracking"),
             step_start=np.deg2rad(self.param("step_start_deg")),
@@ -135,7 +128,7 @@ class SoaControllerNode(Node):
         self.state = json.loads(msg.data)
         self.state_time = time.monotonic()
 
-        # Keep the last few joint readings; start over if the Jacobian node did.
+        # keep the last few joint readings, reset if the Jacobian node restarted
         if self.readings and self.state["q_seq"] < max(self.readings):
             self.readings.clear()
         self.readings[self.state["q_seq"]] = [
@@ -143,7 +136,7 @@ class SoaControllerNode(Node):
         while len(self.readings) > 2 * SETTLE_READINGS:
             del self.readings[min(self.readings)]
 
-        # Notice spheres that move by themselves (not carried by the arm).
+        # check for spheres that move on their own (not carried by the arm)
         checked, before = self.places
         if self.state_time - checked >= SPHERE_CHECK:
             now = {s["name"]: np.array(s["at"]) for s in self.state["spheres"]
@@ -198,8 +191,8 @@ class SoaControllerNode(Node):
             self.new_climb("start" if self.scene is None else "the spheres or cameras changed")
             self.scene = scene
 
-        # A climb compares scores before and after a move, which means nothing while
-        # a sphere moves: follow it instead, and climb again when it stands still.
+        # scores before and after a move can't be compared while a sphere moves,
+        # so just follow it
         follow = self.param("tracking") or time.monotonic() - self.moved_at < SPHERE_REST
         if follow != self.config.tracking:
             self.config.tracking = follow
@@ -212,8 +205,7 @@ class SoaControllerNode(Node):
             else:
                 return
 
-        # A move that failed without moving the arm says nothing about the score:
-        # send it again (after MAX_FAILURES in a row the controller stops).
+        # move failed and the arm didn't move: send it again
         if self.failures and self.sent is not None:
             before, wanted = self.sent
             moved = np.abs(np.array(self.pick(self.state["q"])) - before).max()
@@ -227,8 +219,8 @@ class SoaControllerNode(Node):
     def settled(self):
         """Tell whether /soa/state now describes the arm at rest after its move.
 
-        Compares different joint readings, not just different states: in a slow
-        simulation many states can come from the same reading.
+        Needs new joint readings, not just new states: in a slow simulation many
+        states come from the same reading.
         """
 
         if self.config.tracking:
@@ -351,7 +343,7 @@ class SoaControllerNode(Node):
         self.sent = (here, target)
         self.phase = "moving"
 
-        # The controller wants all of its joints: the others stay where they are.
+        # arm_controller needs all its joints, so the others keep their position
         full = dict(zip(self.state["joints"], self.state["q"]))
         full.update(zip(self.joints, target.tolist()))
         missing = [j for j in self.commanded if j not in full]
@@ -366,7 +358,7 @@ class SoaControllerNode(Node):
         point.time_from_start.sec = int(seconds)
         point.time_from_start.nanosec = int((seconds % 1.0) * 1e9)
 
-        # The header stamp stays zero, which means "start now".
+        # stamp 0 = start now
         goal = FollowJointTrajectory.Goal()
         goal.trajectory.joint_names = self.commanded
         goal.trajectory.points = [point]
