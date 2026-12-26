@@ -97,6 +97,58 @@ J_{agg} = \sum_{p} w_p J_p, \qquad k = 20
 We use the soft-min so that every POI keeps some weight, which a hard min does not do. Basically,
 the POI with the weakest $S_p$ has the highest influence on how the robot moves.
 
+## Things to try
+
+Start the simulation without the fixed spheres, so you can place your own:
+
+```bash
+ros2 launch digital_twin gazebo.launch.py spheres:=false    # terminal 1
+ros2 run soa_general sphere_node                            # terminal 2
+ros2 launch soa_general soa.launch.py                       # terminal 3
+```
+
+Then change things from a 4th terminal while it runs. The arm looks for the best pose again after
+every change.
+
+**Spheres** (x, y, z in metres)
+
+```bash
+ros2 param set /soa_spheres red_sphere "[0.15, -0.35, 0.12]"     # move a sphere
+ros2 param set /soa_spheres red_sphere_3 "[0.0, -0.3, 0.2]"      # add one
+ros2 param set /soa_spheres red_sphere_3 "[]"                    # remove it
+ros2 param set /soa_spheres black_sphere "[0.1, -0.3, 0.2]"      # add an obstacle
+```
+
+**Cameras**
+
+```bash
+ros2 param set /soa_jacobian cameras "['camera_2', 'camera_3']"  # use only two cameras
+ros2 param set /soa_jacobian cameras "['']"                      # back to all of them
+```
+
+**Score**
+
+```bash
+ros2 param set /soa_jacobian camera_reduce max     # one good camera per sphere (default: sum)
+ros2 param set /soa_jacobian score cosine          # or gaussian (default: linear)
+
+# give every sphere its own camera, and "['']" to undo it
+ros2 param set /soa_jacobian pairs "['red_sphere:camera_3', 'red_sphere_2:camera_2']"
+```
+
+**Controller**
+
+These are read at the start, so launch with `controller:=false` in terminal 3 and start the
+controller yourself. Restart Gazebo in between if you want to compare from the same start pose.
+
+```bash
+ros2 run soa_general controller_node --ros-args -p strategy:=gradient   # or pinv (default: aim)
+ros2 run soa_general controller_node --ros-args -p kicks:=2             # 2 random restarts
+ros2 run soa_general controller_node --ros-args -p dry_run:=true        # only print the first move
+```
+
+If you find sphere positions where it gets stuck, please open an issue.
+
 ## Older version
 
 The first nodes and the force-torque version ([SOA_FT](docs/SOA_ft_sensor.md)) are on the
