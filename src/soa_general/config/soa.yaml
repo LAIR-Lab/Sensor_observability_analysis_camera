@@ -1,0 +1,64 @@
+# Settings of both nodes. [''] means "find them automatically".
+
+soa_jacobian:
+  ros__parameters:
+
+    # ---- the S matrix ----
+    cameras: ['']                     # columns. '' = every camera sensor in the URDF
+                                      # e.g. ['camera_2', 'camera_3']
+    pois: ['']                        # rows. '' = every red sphere (URDF or TF)
+    poi_pattern: 'red_sphere.*'       # TF frames that count as spheres
+    poi_radius: 0.02                  # m, for spheres known only from TF
+    find_by_colour: true              # also take any red sphere in the URDF, whatever its name
+    joints: ['']                      # columns of J_S. '' = every movable joint, except
+                                      # joints that only move a sphere
+    pairs: ['']                       # '' = every camera looks at every sphere (the picture)
+                                      # one camera per sphere, as in soa_jacobian_cam_general.py:
+                                      # ['red_sphere:camera_3', 'red_sphere_2:camera_2']
+
+    # ---- the score ----
+    score: linear                     # linear (1 - theta/fov), cosine, gaussian
+    camera_reduce: sum                # cameras of one sphere: sum (the picture), mean, min, max
+    poi_reduce: min                   # spheres: min = the worst one first
+    group_by: poi                     # camera = one camera must cover all spheres
+    sharpness: 20.0                   # k of the smooth min and max
+
+    # ---- obstacles (black spheres) ----
+    obstacle_pattern: 'black_sphere.*'
+    obstacle_radius: 0.05             # m, for obstacles known only from TF
+    occlusion_weight: 1.0
+
+    # ---- cameras without a sensor in the URDF ----
+    default_fov: 1.047
+    optical_axis: [1.0, 0.0, 0.0]     # +X in Gazebo; use [0, 0, 1] for optical frames
+
+    rate: 50.0
+    tf_timeout: 1.0
+    log_period: 2.0
+
+soa_controller:
+  ros__parameters:
+    controller: /arm_controller
+    hold_joints: ['']                 # e.g. ['joint_5']
+    strategy: aim                     # aim (best), pinv (J_S pseudo-inverse), gradient
+    tracking: false                   # a moving sphere is followed anyway; true = always
+                                      # follow, never finish
+
+    step_start_deg: 3.0
+    step_max_deg: 6.0
+    step_min_deg: 0.1
+    max_moves: 300
+    target: 0.0                       # stop at this score. 0 = as high as possible
+    kicks: 0                          # random restarts, to get out of dead ends
+    kick_size_deg: 30.0
+
+    max_speed: 0.5                    # rad/s
+    min_move_time: 0.2                # s
+
+    floor_guard: true                 # keep the links above the floor
+    floor_height: 0.0                 # m, in the robot's root frame
+    floor_margin: 0.02                # m
+    sphere_guard: true                # keep the arm away from every sphere
+    clearance: 0.05                   # m, to the surface of the spheres
+    resume_change: 0.03               # climb again if the score changes by this much
+    dry_run: false                    # true = show the first move but do not send it

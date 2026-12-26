@@ -25,6 +25,7 @@ rosbag2_*/
 
 # Plots
 *.png
+!docs/images/*.png
 
 # CSV logs
 *.csv

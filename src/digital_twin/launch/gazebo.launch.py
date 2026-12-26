@@ -21,6 +21,10 @@ def generate_launch_description():
                                       description="Absolute path to robot urdf file"
     )
 
+    spheres_arg = DeclareLaunchArgument(
+        name="spheres", default_value="true",
+        description="false = no spheres in the robot URDF (use soa_general sphere_node)")
+
     send_goal = ExecuteProcess(
         cmd=[
             "ros2", "action", "send_goal",
@@ -53,7 +57,9 @@ def generate_launch_description():
             "xacro ",
             LaunchConfiguration("model"),
             " is_ignition:=",
-            is_ignition
+            is_ignition,
+            " spheres:=",
+            LaunchConfiguration("spheres")
         ]),
         value_type=str
     )
@@ -85,6 +91,17 @@ def generate_launch_description():
                    "-z", "0"],
     )
 
+    joint_state_broadcaster_spawner = Node(
+            package="controller_manager",
+            executable="spawner",
+            arguments=[
+                "joint_state_broadcaster",
+                "--controller-manager", "/controller_manager",
+                "--controller-manager-timeout", "30"
+            ],
+            parameters=[{"use_sim_time": True}]
+        )
+
     gz_ros2_bridge = Node(
         package="ros_gz_bridge",
         executable="parameter_bridge",
@@ -105,17 +122,6 @@ def generate_launch_description():
             "/camera3/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
         ],
         output='screen'
-    )
-
-    joint_state_broadcaster_spawner = Node(
-        package="controller_manager",
-        executable="spawner",
-        arguments=[
-            "joint_state_broadcaster",
-            "--controller-manager", "/controller_manager",
-            "--controller-manager-timeout", "30"
-        ],
-        parameters=[{"use_sim_time": True}]
     )
     
     arm_controller_spawner = Node(
@@ -153,6 +159,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         model_arg,
+        spheres_arg,
         gazebo_resource_path,
         robot_state_publisher_node,
         gazebo,

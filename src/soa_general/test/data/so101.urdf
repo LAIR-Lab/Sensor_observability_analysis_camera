@@ -1,0 +1,93 @@
+<?xml version="1.0"?>
+<!-- SO-101 test copy: geometry from the digital_twin description, meshes left out -->
+<robot name="digital_twin">
+  <ros2_control name="Robot_control" type="system">
+    <hardware><plugin>mock_components/GenericSystem</plugin></hardware>
+    <joint name="joint_0"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface></joint>
+    <joint name="joint_1"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface></joint>
+    <joint name="joint_2"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface></joint>
+    <joint name="joint_3"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface></joint>
+    <joint name="joint_4"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface></joint>
+    <joint name="joint_5"><command_interface name="position"/><state_interface name="position"><param name="initial_value">0.0</param></state_interface></joint>
+  </ros2_control>
+  <link name="world"/>
+  <link name="base_link"><inertial><origin rpy="0 0 0" xyz="0.0289665748459923 -0.0563386381862514 0.0257898952415849"/><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial></link>
+  <link name="rotator"><inertial><origin rpy="0 0 0" xyz="0.030196 0.05726 -0.0076233"/><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial></link>
+  <link name="under_arm"><inertial><origin rpy="0 0 0" xyz="0.0725714453367885 -0.00247226941528854 -0.01757972470484"/><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial></link>
+  <link name="upper_arm"><inertial><origin rpy="0 0 0" xyz="0.076621 0.0021483 -0.018362"/><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial></link>
+  <link name="EE_rotator"><inertial><origin rpy="0 0 0" xyz="0.032137 -0.0028891 -0.016038"/><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial></link>
+  <link name="EE"><inertial><origin rpy="0 0 0" xyz="0.046674 -0.0032136 0.040821"/><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial></link>
+  <link name="moving_leg"><inertial><origin rpy="0 0 0" xyz="-0.0015742 -0.030012 0.00047621"/><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial></link>
+  <link name="camera_1"><visual><geometry><mesh filename="package://digital_twin/meshes_2/camera_1.STL"/></geometry><material name=""><color rgba="1 0 0 1"/></material></visual></link>
+  <link name="camera_2"><visual><geometry><mesh filename="package://digital_twin/meshes_2/camera_2.STL"/></geometry><material name=""><color rgba="1 0 0 1"/></material></visual></link>
+  <link name="camera_3"><visual><geometry><mesh filename="package://digital_twin/meshes_2/camera_3.STL"/></geometry><material name=""><color rgba="1 0 0 1"/></material></visual></link>
+  <link name="camera_1_optical"/>
+  <link name="camera_2_optical"/>
+  <link name="camera_3_optical"/>
+  <link name="red_sphere">
+    <visual><geometry><sphere radius="0.02"/></geometry><material name="red"><color rgba="1 0 0 1"/></material></visual>
+    <collision><geometry><sphere radius="0.09"/></geometry></collision>
+  </link>
+  <link name="red_sphere_2">
+    <visual><geometry><sphere radius="0.02"/></geometry><material name="red"><color rgba="1 0 0 1"/></material></visual>
+    <collision><geometry><sphere radius="0.09"/></geometry></collision>
+  </link>
+  <joint name="joint_0" type="revolute">
+    <origin rpy="1.5708 0 -1.7156" xyz="0.029071 -0.083383 0.015488"/><parent link="base_link"/><child link="rotator"/>
+    <axis xyz="0 1 0"/><limit effort="10" lower="-2.243" upper="1.827" velocity="10"/>
+  </joint>
+  <joint name="joint_1" type="revolute">
+    <origin rpy="0.24808 -0.18094 1.258" xyz="0.029629 0.10044 -0.007646"/><parent link="rotator"/><child link="under_arm"/>
+    <axis xyz="0.24987 0 0.96828"/><limit effort="10" lower="-1.418" upper="2.08" velocity="10"/>
+  </joint>
+  <joint name="joint_2" type="revolute">
+    <origin rpy="-0.2406 -0.16097 -1.1768" xyz="0.109 -0.028 -0.028128"/><parent link="under_arm"/><child link="upper_arm"/>
+    <axis xyz="0.24987 0 0.96828"/><limit effort="10" lower="-1.927" upper="1.147" velocity="10"/>
+  </joint>
+  <joint name="joint_3" type="revolute">
+    <origin rpy="-0.077908 -0.012035 -0.30637" xyz="0.13062 0.0052 -0.033708"/><parent link="upper_arm"/><child link="EE_rotator"/>
+    <axis xyz="0.24987 0 0.96828"/><limit effort="10" lower="-1.168" upper="2" velocity="10"/>
+  </joint>
+  <joint name="joint_4" type="revolute">
+    <origin rpy="-0.12297 0.85988 -0.072346" xyz="0.025128 -0.0022682 -0.0063813"/><parent link="EE_rotator"/><child link="EE"/>
+    <axis xyz="0.82051 -0.087161 0.56495"/><limit effort="10" lower="-2.0" upper="2.4" velocity="10"/>
+  </joint>
+  <joint name="joint_5" type="revolute">
+    <origin rpy="-1.696 0.98819 -0.25774" xyz="0.05911 -0.007971 0.016426"/><parent link="EE"/><child link="moving_leg"/>
+    <axis xyz="0 0 1"/><limit effort="10" lower="-0.178" upper="1.555" velocity="10"/>
+  </joint>
+  <joint name="joint_name" type="fixed"><origin rpy="0 0 0" xyz="0.2 -0.4 0.1"/><parent link="world"/><child link="red_sphere"/></joint>
+  <joint name="joint_name_2" type="fixed"><origin rpy="0 0 0" xyz="0.1 -0.3 0.1"/><parent link="world"/><child link="red_sphere_2"/></joint>
+  <joint name="fixed_camera_1" type="fixed"><origin rpy="-0.25255 0 -1.5708" xyz="0.12006 -0.0058453 0.020345"/><parent link="under_arm"/><child link="camera_1"/><axis xyz="0 0 0"/></joint>
+  <joint name="fixed_camera_2" type="fixed"><origin rpy="-0.25255 0 -1.5708" xyz="0.11427 0.0027547 0.023802"/><parent link="upper_arm"/><child link="camera_2"/><axis xyz="0 0 0"/></joint>
+  <joint name="fixed_camera_3" type="fixed"><origin rpy="0.60199 -0.068773 -1.7238" xyz="0.022265 0.021474 0.078641"/><parent link="EE"/><child link="camera_3"/><axis xyz="0 0 0"/></joint>
+  <joint name="world_joint" type="fixed"><origin rpy="0 0 0" xyz="0 0 0"/><parent link="world"/><child link="base_link"/></joint>
+  <joint name="optics1" type="fixed"><origin rpy="0 0 0" xyz="0 0 0"/><parent link="camera_1"/><child link="camera_1_optical"/></joint>
+  <joint name="optics2" type="fixed"><origin rpy="0 0 0" xyz="0 0 0"/><parent link="camera_2"/><child link="camera_2_optical"/></joint>
+  <joint name="optics3" type="fixed"><origin rpy="0 0 0" xyz="0 0 0"/><parent link="camera_3"/><child link="camera_3_optical"/></joint>
+  <gazebo reference="camera_1">
+    <sensor name="cam1" type="camera"><update_rate>10</update_rate><pose>0 0 0 0 0 0</pose>
+      <!-- Front facing, near top edge -->
+      <topic>/camera1/image_raw</topic><camera_info_topic>camera1/camera_info</camera_info_topic>
+      <camera name="c1"><horizontal_fov>1.047</horizontal_fov><image><width>640</width><height>480</height><format>R8G8B8</format></image></camera>
+    </sensor>
+  </gazebo>
+  <gazebo reference="camera_2">
+    <sensor name="cam2" type="camera"><update_rate>10</update_rate><pose>0 0 0 0 0 0</pose>
+      <!-- Front facing, near top edge -->
+      <topic>/camera2/image_raw</topic><camera_info_topic>camera2/camera_info</camera_info_topic>
+      <camera name="c2"><horizontal_fov>1.047</horizontal_fov><image><width>640</width><height>480</height><format>R8G8B8</format></image></camera>
+    </sensor>
+  </gazebo>
+  <gazebo reference="camera_3">
+    <sensor name="cam3" type="camera"><update_rate>10</update_rate><pose>0 0 0 0 0 0</pose>
+      <!-- Front facing, near top edge -->
+      <topic>/camera3/image_raw</topic><camera_info_topic>camera3/camera_info</camera_info_topic>
+      <camera name="c3"><horizontal_fov>1.047</horizontal_fov><image><width>640</width><height>480</height><format>R8G8B8</format></image></camera>
+    </sensor>
+  </gazebo>
+  <!--
+  <link name="black_sphere"><visual><geometry><sphere radius="0.05"/></geometry><material name="black"><color rgba="0 0 0 1"/></material></visual></link>
+  -->
+  <gazebo><plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin></gazebo>
+</robot>

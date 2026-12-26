@@ -3,9 +3,14 @@
 > **Status: Stable**
 
 An open-source ROS 2 implementation of **Sensor Observability Analysis (SOA)** for
-USB-camera viewpoints. Two nodes work together to move a camera-equipped robot arm
-toward a better view of a point of interest (POI), using gradient ascent on a
+USB-camera viewpoints. Two nodes work together to move a robot arm with one or more
+cameras toward a better view of one or more points of interest (POIs), by climbing a
 visibility score — demonstrated on a SO-101 arm in Gazebo.
+
+![The arm follows a moving sphere with three cameras](docs/images/orbit_follow.gif)
+
+*The arm follows a moving sphere. Right: what its three cameras see. Twice real speed. In this
+scene the sphere goes under the floor for a quarter of its circle, so it is hidden there.*
 
 ## Features
 
@@ -13,13 +18,14 @@ visibility score — demonstrated on a SO-101 arm in Gazebo.
 - TF-based camera and POI tracking
 - Gradient ascent viewpoint optimization
 - Gazebo Harmonic simulation with RViz2 visualization
+- General nodes for any number of cameras and POIs (`soa_general`)
 
 ## Requirements
 
 - Ubuntu 24.04
 - ROS 2 Jazzy
 - Gazebo Harmonic
-- Python 3.12
+- Python 3.12 with `numpy`, `scipy` and `pyyaml`
 
 ## Build
 
@@ -30,89 +36,118 @@ colcon build
 source install/setup.bash
 ```
 
+## Packages
+
+| Package | What it is |
+|---|---|
+| `digital_twin` | SO-101 robot model, cameras, red spheres and the Gazebo/RViz2 launch files |
+| `soa_general` | the Jacobian node and the controller node |
+
+The older nodes (`sensor_observability_analysis_py`) are on the
+[`old-version`](https://github.com/LAIR-Lab/Sensor_observability_analysis_camera/tree/old-version)
+branch. Their camera Jacobian comes from `jacob0()` of Robotics Toolbox 1.6.0, which misreads
+joint axes that are tilted in the URDF, so their gradient is wrong for this arm (the score is
+right). `soa_general` does not use Robotics Toolbox.
+
 ## How it works
 
-The Jacobian node computes a visibility score and its gradient; the motion node
-climbs that gradient by repeatedly nudging joints and sending trajectory goals.
-The two nodes only communicate over topics, so each can be run or restarted
-independently.
-
 ```
-/joint_states ──► Jacobian node ──► /soa/value, /soa/jacobian ──► Motion node ──► arm trajectory
-                       ▲                                                │
-                  TF: camera + POI pose                          adjusts joint angles
+/joint_states, TF, URDF ──► Jacobian node ──► /soa/state ──► Controller node ──► arm trajectory
+        ▲                                                                              │
+        └──────────────────────────── the arm moves ◄──────────────────────────────────┘
 ```
 
-1. **Jacobian node** looks up the camera pose and POI position via TF and computes:
-   - `S` — a score from ~1 (POI dead-center in view) down through 0 and negative
-     as the POI leaves the field of view.
-   - `J_SOA` — the gradient of `S` with respect to each joint angle.
-2. **Motion node** reads `S` and `J_SOA` and nudges each joint in the direction
-   that increases `S`, sending trajectory goals until the score is "good enough"
-   or the iteration limit is reached.
+1. **Jacobian node** finds the cameras and the red spheres by itself and builds the S matrix:
+   one row per sphere, one column per camera. It publishes the matrix, one score, and the
+   gradient of that score for each joint.
+2. **Controller node** takes a small step, measures the score, keeps the pose if the score
+   rose and goes back if it did not. It stops when no step helps.
 
 ## Usage
-The simulation is divided into 2:
-One is with a static point of interest(POI) another is with a moving point of interest(POI)
-
-### For a static POI:
-
-Package: `sensor_observability_analysis_py`. Run in this order:
-
-**1. Launch the simulation** — spawns the SO-101 robot in Gazebo and RViz2, and
-initializes `ros2_control` plugins/controllers.
 
 ```bash
-ros2 launch digital_twin gazebo.launch.py
+ros2 launch digital_twin gazebo.launch.py                 # terminal 1: simulation
+ros2 launch soa_general soa.launch.py controller:=false   # terminal 2: only look at the matrices
+ros2 launch soa_general soa.launch.py                     # or: both nodes, the arm moves
 ```
 
-**2. Start the Jacobian node** — computes SOA and its gradient for each joint.
+Use only some of the cameras (default: all of them):
 
 ```bash
-ros2 run sensor_observability_analysis_py soa_camera_jacobian_node
+ros2 param set /soa_jacobian cameras "['camera_2', 'camera_3']"
 ```
 
-**3. Start the motion node** — uses the SOA Jacobian to move the robot toward
-higher visibility.
+### Move the spheres with parameters
 
 ```bash
-ros2 run sensor_observability_analysis_py soa_cam_move_node
+ros2 launch digital_twin gazebo.launch.py spheres:=false     # terminal 1
+ros2 run soa_general sphere_node                             # terminal 2
+ros2 launch soa_general soa.launch.py                        # terminal 3
+
+ros2 param set /soa_spheres red_sphere "[0.15, -0.35, 0.12]"     # move: x, y, z in m
+ros2 param set /soa_spheres red_sphere_3 "[0.0, -0.3, 0.2]"      # add a third one
+ros2 param set /soa_spheres red_sphere_3 "[]"                    # take it away
 ```
 
-### For a moving POI
-
-Package: `sensor_observability_analysis_py`. Run in this order:
-
-**1. Launch the simulation** — spawns the SO-101 robot in Gazebo and RViz2, and
-initializes `ros2_control` plugins/controllers.
+If the spheres are far apart, use the setting where every sphere needs one good camera:
 
 ```bash
-ros2 launch digital_twin gazebo2.launch.py
+ros2 param set /soa_jacobian camera_reduce max
 ```
 
-**2. Start the Jacobian node** — computes SOA and its gradient for each joint.
+### Moving sphere
+
+In `src/digital_twin/urdf/so_finale.urdf.xacro`, change `random_sphere_1.urdf.xacro` to
+`random_sphere.urdf.xacro` and build again. Then:
 
 ```bash
-ros2 run sensor_observability_analysis_py soa_camera_obs_jacobian_node
+ros2 launch digital_twin gazebo2.launch.py    # terminal 1: the sphere moves in a circle
+ros2 launch soa_general soa.launch.py         # terminal 2
 ```
 
-**3. Start the motion node** — uses the SOA Jacobian to move the robot toward
-higher visibility.
+The controller notices by itself that the sphere moves and follows it.
 
-```bash
-ros2 run sensor_observability_analysis_py soa_cam_obs_move_node
-```
-## Nodes
+Topics, settings and safety notes: [`src/soa_general/README.md`](src/soa_general/README.md).
 
-### `soa_camera_jacobian_node`
+## Results
 
-| | |
-|---|---|
-| **Node name** | `soa_camera_jacobian` |
-| **Rate** | 100 Hz (10 ms timer) |
-| **Subscribes** | `/joint_states` |
-| **Publishes** | `/soa/value` (S), `/soa/jacobian` (J_SOA), `/soa/theta` (raw angle) |
-| **Uses TF** | `base_link → camera_3` (camera pose), `world → red_sphere` (POI) |
+All in Gazebo, not yet on the real arm. The best possible score is the number of cameras.
+
+### Two still spheres
+
+![Before and after](docs/images/before_after.png)
+
+| Cameras | Start | End | Moves |
+|---|---|---|---|
+| `camera_1`, `camera_2`, `camera_3` | 0.299 | 2.195 of 3 | 11 |
+| `camera_2`, `camera_3` | 1.273 | 1.781 of 2 | 22 |
+
+### Five set-ups with 2 or 3 spheres, three cameras
+
+![Final poses of the five cases](docs/images/five_cases.png)
+
+| Case | Spheres (x, y, z in m) | `sum` (default): score of 3, spheres seen | `max`: score of 1, spheres seen |
+|---|---|---|---|
+| 1 | (0.2, -0.4, 0.1) (0.1, -0.3, 0.1) | 2.20, 2 of 2 | 0.91, 2 of 2 |
+| 2 | (0.25, -0.3, 0.05) (-0.25, -0.3, 0.05) | 0.49, **0 of 2** | 0.93, 2 of 2 |
+| 3 | (0, -0.35, 0.3) (0.05, -0.3, 0.05) | 1.59, 2 of 2 | 0.85, 2 of 2 |
+| 4 | (0.1, -0.35, 0.05) (0, -0.35, 0.05) (0.05, -0.3, 0.12) | 2.18, 3 of 3 | 0.91, 3 of 3 |
+| 5 | (0.2, -0.3, 0.05) (-0.2, -0.3, 0.1) (0, -0.4, 0.25) | 0.72, **2 of 3** | 0.70, 3 of 3 |
+
+Every run starts with all joints at zero. "Seen" means that the centre of the sphere is inside at
+least one camera picture. With `sum`, spheres that are far apart make the arm point its cameras
+between them. The two scores have different scales, so compare the spheres seen, not the numbers.
+
+### One moving sphere
+
+![Score over one orbit](docs/images/orbit_score.png)
+
+The sphere moves in a circle at 0.5 rad/s. Over one orbit the score is -0.63 on average with the
+arm still, and 2.37 of 3 when it follows (lowest 2.00). This is one run, after the arm had caught
+up with the sphere, and with collisions switched off in the simulation. The score measures aim
+only: it does not know that the floor hides the sphere.
+
+## The maths
 
 **Score formula:**
 
@@ -154,65 +189,6 @@ $$
 
 The practical formual removes the max function to deal with extreme cases when the angle is more than 60 /degrees
 
-`J_SOA` is the chain rule `dS/dxc @ Jc`, where `Jc` is the robot's Jacobian to
-`camera_3` and `dS/dxc` is the hand-derived gradient of `S` with respect to the
-camera's position/orientation.
-
-**Key points:**
-- The camera's optical axis is the local **+X** direction of `camera_3`.
-- `S` is deliberately **not clamped** to 0 outside the FOV — this keeps the
-  gradient useful even when the POI is out of view.
-
-### `soa_cam_move_node`
-
-| | |
-|---|---|
-| **Node name** | `soa_gradient_ascent` |
-| **Rate** | 50 Hz (20 ms timer) |
-| **Subscribes** | `/joint_states`, `/soa/value`, `/soa/jacobian` |
-| **Sends actions to** | `/arm_controller/follow_joint_trajectory` |
-| **Active joints** | `joint_0`–`joint_4` (the 5 joints on the camera's kinematic chain) |
-
-`joint_5` is not part of the camera's kinematic chain and is simply held in place.
-
-**Each control cycle:**
-1. Stop if `S >= soa_acceptable` (good enough) or the iteration limit is reached.
-2. Skip any joint that's at its limit — or previously found physically
-   blocked — in the direction it wants to move.
-3. Move all usable joints at once, each scaled by its gradient strength
-   relative to the strongest one.
-4. If `S` drops after a move → shrink step size and flip that joint's
-   direction (in case its sign was wrong). If `S` climbs → grow the step
-   back up.
-5. Near the goal (`S >= soa_slowdown_threshold`) → slow down to avoid overshooting.
-6. If stuck (flat for `stall_patience` ticks at minimum step) → try a random
-   "kick" to escape the plateau, up to `max_kicks` times, then fall back to
-   the best pose seen.
-
-**Key points:**
-- To disable a feature (e.g. basin hopping), set its parameter to `0`
-  (e.g. `max_kicks = 0`) rather than commenting out code — this is the
-  convention used throughout.
-- A `/soa/jacobian` message with the wrong length (should be 5, one per
-  active joint) is silently dropped with no warning logged. If gradients
-  never seem to arrive, check that the Jacobian node is publishing the
-  right shape.
-- All decision-making (direction, step size, stall/kick recovery) lives in
-  this node. The Jacobian node is solely responsible for computing Jacobians.
-
-## Key parameters (motion node)
-
-| Parameter | Default | What it does |
-|---|---|---|
-| `step` / `base_step` | 1° | Angular step per move; regrows to this after shrinking |
-| `min_step` | 0.1° | Floor for step size |
-| `soa_acceptable` | 0.95 | Score at which the search stops |
-| `soa_slowdown_threshold` | 0.85 | Score at which step/speed slow down |
-| `max_iterations` | 1000 | Hard stop on the whole run |
-| `max_kicks` | 50 | Random perturbations tried when stuck |
-| `kick_deg` | 5° (2°–20° range) | Size of each random kick |
-| `stall_patience` | 8 | Flat ticks before declaring a stall |
-
 # Handling multiple Point of Interests(POI)
 Till now only single POI was being handles by a single uni-directional sensor. We extended the SOA's capability to include multiple cameras by modifying the equation as follows:
 
@@ -245,6 +221,5 @@ Basically the weakest $$\text{SOA}_i$$ for a $$\text{camera}_i$$ would have the 
 
 # Bonus Primitive SOA (for Bi-directional sensors)
 
-This repo is also bundled with an implimentation of Force-Torque sensors which looksup for the observability metric from the "under arm" of the so=101 robot to the "upper_arm" link.
-
+The Force-Torque sensor version is on the `old-version` branch.
 See the [SOA_FT README](docs/SOA_ft_sensor.md).

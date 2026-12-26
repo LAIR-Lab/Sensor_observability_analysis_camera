@@ -7,7 +7,11 @@
 
   <link name="world"/>
 
-  <xacro:include filename="$(find digital_twin)/urdf/random_sphere_1.urdf.xacro" />
+  <!-- spheres:=false leaves them out, to place them with soa_general's sphere_node -->
+  <xacro:arg name="spheres" default="true"/>
+  <xacro:if value="$(arg spheres)">
+    <xacro:include filename="$(find digital_twin)/urdf/random_sphere_1.urdf.xacro" />
+  </xacro:if>
 
   <link name="base_link">
     <inertial>
