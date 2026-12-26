@@ -147,7 +147,6 @@ ros2 run soa_general controller_node --ros-args -p kicks:=2             # 2 rand
 ros2 run soa_general controller_node --ros-args -p dry_run:=true        # only print the first move
 ```
 
-If you find sphere positions where it gets stuck, please open an issue.
 
 ## Older version
 
