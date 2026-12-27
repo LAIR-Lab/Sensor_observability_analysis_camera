@@ -1,6 +1,6 @@
 # Sensor Observability Analysis for cameras (SOA)
 
-> **Status:** tested in simulation (Gazebo). Not on the real arm yet.
+> **Status:** Updated
 
 ROS 2 implementation of **Sensor Observability Analysis (SOA)** for USB cameras. It moves a robot
 arm with one or more cameras to a pose where the cameras see the points of interest (POIs) better.
